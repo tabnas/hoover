@@ -90,10 +90,9 @@ Both entries are needed. A crate's dependencies are not passed on to its
 dependents, so `tabnas-hoover` alone does not put `tabnas` in your
 extern prelude.
 
-In this repository, `Cargo.toml` takes the engine by path from a sibling
-checkout instead, and the tests take `tabnas-support` the same way. The
-release workflow swaps the engine's path for a crates.io version, and
-drops the test-only one, when it publishes this crate.
+In this repository, `Cargo.toml` takes the engine from crates.io too, and
+the tests take `tabnas-support` the same way, at the versions `Cargo.lock`
+records, so the crate publishes as committed.
 
 ## Differences from the canonical TypeScript
 
@@ -127,16 +126,17 @@ action reads them.
 
 ## Build and test
 
-The engine is a path dependency on the sibling checkout, and so is the
-`tabnas-support` fixture runner the tests use, so there is nothing to
-fetch:
+The engine and the `tabnas-support` fixture runner the tests use come
+from crates.io, at the versions `Cargo.lock` records, so the build needs
+no other checkout:
 
 ```bash
 cargo test --all-targets
 ```
 
 Or, from the repository root, `make test-rs`. For what CI would say,
-including formatting and the lockfile check, run `ci/rust/run.sh`.
+including formatting and `--locked` against `Cargo.lock`, run
+`ci/rust/run.sh`.
 
 The suite runs the shared `../test/spec/*.tsv` conformance fixtures,
 the same files the TypeScript and Go suites run, against the same tiny

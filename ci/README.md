@@ -29,14 +29,13 @@ by hand. The others have no template and change here alone.
 
 Both of these were staged here and now run from `.github/workflows/`:
 
-- **`rust.yml`**, the Rust gate. It checks this repository out
-  into a named directory, clones the `parser` and `support` siblings
-  beside it (both are path dependencies of `rs/Cargo.toml`: on crates.io,
-  but the committed manifest stays path-only),
-  installs the MSRV toolchain pinned in `rs/Cargo.toml`, and runs
-  `ci/rust/run.sh`: `cargo fmt --check`, a build of every target, the
-  tests, the doctests, clippy at `-D warnings`, and a lockfile check that
-  masks only the two sibling crates' recorded versions. Everything lives
+- **`rust.yml`**, the Rust gate. It checks this repository out,
+  clones no other repository (`rs/Cargo.toml` takes the engine and
+  `tabnas-support` from crates.io), installs the MSRV toolchain pinned in
+  `rs/Cargo.toml`, and runs `ci/rust/run.sh`: `cargo fmt --check`, a
+  build of every target, the tests, the doctests and clippy at
+  `-D warnings`, every cargo command `--locked` against the committed
+  `rs/Cargo.lock`. Everything lives
   in the script so a local run and the hosted one cannot say different
   things; `ci/rust/run.sh` runs it here, and `make test-rs` is the fast
   inner loop.

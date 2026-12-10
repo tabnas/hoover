@@ -61,6 +61,30 @@ script or loop you write, and anything sent to the background.
 
 A quick command that finishes within 30 seconds needs nothing extra.
 
+## Core principle: every port depends on published releases
+
+**Every port depends only on published releases of its dependencies.**
+This is the maintainer's instruction: "for all ports, ts,go,rs, each
+repo MUST use public published versions of deps". It covers TypeScript,
+Go and Rust alike, and every manifest this repository commits:
+
+- **A committed manifest names a published version**: an npm range that
+  the npm registry resolves, a Go module version on the module proxy, a
+  crates.io version. Never a `file:`, `link:` or `portal:` specifier or
+  a bare path, a `replace` that leaves this repository, a committed
+  `go.work`, or a Cargo `path` that leaves this repository. A path inside
+  this repository, to a harness or a benchmark of its own, names no
+  other repository and stays.
+- **CI resolves what a consumer resolves.** Every workflow builds and
+  tests this repository against the registries, at the versions its
+  manifests and lockfiles name. None clones, links or builds another
+  repository in place of a dependency.
+- **A change in another repository arrives by its release.** It is
+  published there first, and this repository's manifest then moves to
+  that release, its latest, as the first core principle has it. A
+  sibling checkout linked for local work is never committed, and a test
+  passed against one says nothing of what a consumer installs.
+
 ## What this project is
 
 hoover is a **syntax plugin for the [tabnas](https://github.com/tabnas/parser)
@@ -93,7 +117,7 @@ by name.
 |---|---|
 | [`ts/`](ts/) | **Canonical** TypeScript/JavaScript implementation — the `@tabnas/hoover` npm package. A single plugin in [`ts/src/hoover.ts`](ts/src/hoover.ts). Imports the engine as `@tabnas/parser`; peer-depends on it (`">=0"`). |
 | [`go/`](go/) | Go port — module `github.com/tabnas/hoover/go` (`const VERSION` in `go/hoover.go`), a single [`go/hoover.go`](go/hoover.go). Depends only on `github.com/tabnas/parser/go` (imported as `tabnas`). |
-| [`rs/`](rs/) | Rust port, the `tabnas-hoover` crate (`pub const VERSION` in `rs/src/lib.rs`), a single [`rs/src/lib.rs`](rs/src/lib.rs). Depends on the `tabnas` crate via a `path` dependency (sibling checkout), plus `tabnas-support` as a dev-dependency for the fixture runner. See [`rs/AGENTS.md`](rs/AGENTS.md). |
+| [`rs/`](rs/) | Rust port, the `tabnas-hoover` crate (`pub const VERSION` in `rs/src/lib.rs`), a single [`rs/src/lib.rs`](rs/src/lib.rs). Depends on the `tabnas` crate (`tabnas-parser` on crates.io), plus `tabnas-support` as a dev-dependency for the fixture runner, both at the versions `rs/Cargo.lock` records. See [`rs/AGENTS.md`](rs/AGENTS.md). |
 | [`ci/`](ci/) | `ci/rust/run.sh`, what the Rust gate (`.github/workflows/rust.yml`) runs (see [`ci/README.md`](ci/README.md)). The prose gate runs from `.github/workflows/docs.yml`. |
 | [`ts/doc/`](ts/doc/), [`go/doc/`](go/doc/) | Per-runtime docs, each with `tutorial.md`, `guide.md`, `reference.md` and `concepts.md`. |
 
@@ -105,10 +129,9 @@ that grammar — see [`test/AGENTS.md`](test/AGENTS.md). `ts/`, `go/` and
 
 ## The tabnas engine dependency
 
-The TypeScript and Go halves take the engine as a published package.
-The Rust half takes it as a **sibling checkout**, because `rs/Cargo.toml`
-names it by path: the engine is on crates.io as `tabnas-parser`, but the
-committed manifest stays path-only.
+All three halves take the engine as a published release: from npm, the
+Go module proxy and crates.io, at the versions their manifests and
+lockfiles name.
 
 - TypeScript: `@tabnas/parser` is declared as a `peerDependency`
   (`">=0"`) in `ts/package.json` and as a `"*"` devDependency for local
@@ -123,22 +146,16 @@ committed manifest stays path-only.
 - Go: `go/go.mod` requires the published `github.com/tabnas/parser/go`,
   with no `replace`, and `github.com/tabnas/support/go`, the shared
   fixture runner the tests use.
-- Rust: `tabnas = { package = "tabnas-parser", path = "../../parser/rs" }` in `rs/Cargo.toml` is the
+- Rust: `tabnas = { package = "tabnas-parser", version = "0.12.22" }` in `rs/Cargo.toml` is the
   crate's only production dependency; the tests also take
-  `tabnas-support = { path = "../../support/rs" }` (the shared fixture
-  runner) as a dev-dependency. Both are on crates.io, as is this crate
-  (`tabnas-hoover`), but the committed manifest stays path-only:
-  `crates-release.yml` rewrites the engine's path into a crates.io
-  requirement, and drops the dev-dependency, only in the copy it
-  publishes. A path dependency resolves to whatever version the sibling
-  checkout holds, so `rs/Cargo.lock`'s entries for the two move whenever
-  their checkouts do. That is why `ci/rust/run.sh` runs cargo **without**
-  `--locked` and checks the lockfile by diffing it with those two
-  entries' versions masked. Clone
-  `https://github.com/tabnas/support` beside the engine.
+  `tabnas-support` (the shared fixture runner) as a dev-dependency. Both
+  come from crates.io, as this crate (`tabnas-hoover`) is published there,
+  as committed. `rs/Cargo.lock` is committed, and `ci/rust/run.sh` runs
+  every cargo command `--locked` against it, so the gate tests the
+  resolution a consumer of the crate gets.
 
-For the Rust half, clone `https://github.com/tabnas/parser` as a sibling
-of this repo. CI clones both siblings for you (see CI below).
+No half needs a sibling checkout, and CI clones none: it installs what a
+consumer installs (see CI below).
 
 ## Authority and alignment rules
 
@@ -405,8 +422,8 @@ The steps, in order:
    `rs/Cargo.lock`). Drift is caught by `ts/test/version.test.ts`,
    `go/version_test.go` and `rs/tests/version_test.rs`. The Rust crate
    ships with the release: `release.yml`'s `crates` job publishes `rs/` to
-   crates.io from the release tag, after `crates-release.yml` rewrites its
-   engine path into a crates.io requirement.
+   crates.io from the release tag, as committed, since `rs/Cargo.toml`
+   already names the engine by its crates.io version.
 2. Verify against the **published** dependencies rather than your checkout.
    The release runner installs fresh from the registry; a working tree
    usually does not, so reproduce that before believing anything:
@@ -579,8 +596,8 @@ re-dispatch.
 ### Never commit the local wiring
 
 Testing against unreleased siblings means symlinked `node_modules`,
-`replace` directives and a workspace. None of it may reach a commit, and
-`git add -A` is how it does:
+`replace` directives, a workspace and a Cargo `path`. None of it may
+reach a commit, and `git add -A` is how it does:
 
 - `go mod edit -replace …=/abs/path` — CI reports it as `replacement
   directory /… does not exist`.
@@ -595,6 +612,9 @@ Testing against unreleased siblings means symlinked `node_modules`,
   skips is validating the *declared version* of a module it replaces with a
   local one — which is exactly the part that hides a bad dependency bump,
   and why the `GOWORK=off` run above exists.
+- A `path` to a sibling crate in `rs/Cargo.toml`. In CI no checkout sits
+  beside this one, so it does not resolve, and `ci/rust/run.sh` runs
+  `--locked`, so a lock written against it fails there too.
 - Scratch files — anything written to measure something.
 
 Stage deliberately (`git add <path>`) and read `git status --short` before
@@ -709,13 +729,13 @@ string exactly the kind of value instruction-like text hides in.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) is a thin
 **caller** for the org-standard reusable workflow
-`tabnas/.github/.github/workflows/polyglot-ci.yml@main`. It passes only
-two inputs:
+`tabnas/.github/.github/workflows/polyglot-ci.yml@main`. It passes no
+inputs: no `deps` and no `build-order`, so the shared workflow clones and
+links no other repository, and every dependency comes from npm and the Go
+module proxy, at the versions the manifests name, as a consumer gets it
+(admin ADR-34).
 
-- `deps: "parser support"` — the sibling repos cloned for the build,
-- `build-order: "parser support hoover"` — topo order.
-
-Everything else (OS matrix, Node version, the `core.autocrlf false`
+Everything (OS matrix, Node version, the `core.autocrlf false`
 setting that keeps LF fixtures intact across the tabnas repos, the
 build/test steps) lives in the shared workflow, not here. It replaced an
 older in-repo `build.yml`; there is also a
@@ -734,8 +754,9 @@ repo's; run it locally regardless (`make test-go` / `cd go && go test
 ./...`).
 
 The Rust gate, `.github/workflows/rust.yml`, runs `ci/rust/run.sh`
-(fmt check, build, tests, doctests, clippy, the lockfile check, the MSRV
-pin) after cloning the `parser` and `support` siblings. It was staged
+(fmt check, build, tests, doctests, clippy, every cargo command
+`--locked`, the MSRV pin) on a plain checkout: every crate comes from
+crates.io, and no other repository is cloned. It was staged
 under `ci/`, when session credentials could not write
 `.github/workflows/*`, and a maintainer has promoted it (see
 [`ci/README.md`](ci/README.md)). Run `ci/rust/run.sh` locally regardless.
