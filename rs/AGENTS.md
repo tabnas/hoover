@@ -19,11 +19,11 @@ and this file only covers what is specific to this crate.
 | `README.md` | the crate front page, prose-gated |
 
 Crate `tabnas-hoover`, library `tabnas_hoover`. The engine crate
-`tabnas` is a **path dependency on the sibling checkout**
-(`../../parser/rs`), and so is the `tabnas-support` dev-dependency
-(`../../support/rs`). Both are on crates.io, but the committed manifest
-names them by path alone, so there is no registry version to fall back
-on. Clone both next to this repo.
+`tabnas` comes from **crates.io** as `tabnas-parser`, and so does the
+`tabnas-support` dev-dependency, at the versions the committed
+`Cargo.lock` records, as a consumer gets them: no checkout beside this
+repository is read. `../ci/rust/run.sh` runs every cargo command
+`--locked` against that lock.
 
 ```bash
 CARGO_TERM_COLOR=never cargo build --all-targets
